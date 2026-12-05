@@ -172,10 +172,17 @@ function App() {
       setModal({ kind: 'install-help' })
       return
     }
-    await installPrompt.prompt()
-    const choice = await installPrompt.userChoice
-    setInstallPrompt(null)
-    if (choice.outcome === 'accepted') setToast('FinTrack is being installed')
+    try {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice
+      setInstallPrompt(null)
+      if (choice.outcome === 'accepted') setToast('FinTrack is being installed')
+      else setToast('You can install later from the browser menu')
+    } catch (error) {
+      console.error('Could not show the browser install prompt', error)
+      setInstallPrompt(null)
+      setModal({ kind: 'install-help' })
+    }
   }
 
   const deleteRecord = () => {
