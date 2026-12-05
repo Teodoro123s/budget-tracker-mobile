@@ -291,7 +291,15 @@ function App() {
             <span className="eyebrow">Monthly budget</span>
             <h3>{budget ? pesos(budget.amount) : 'Not set'}</h3>
           </div>
-          <button className="text-button" type="button" onClick={() => openBudget(budget)}> {budget ? 'Edit' : 'Set budget'}</button>
+          {budget ? (
+            <RecordActions
+              label="Monthly budget"
+              onEdit={() => openBudget(budget)}
+              onDelete={() => setConfirm({ collection: 'budgets', id: budget.id, label: 'Budget' })}
+            />
+          ) : (
+            <button className="text-button" type="button" onClick={() => openBudget()}>Set budget</button>
+          )}
         </div>
         {budget && (
           <>
@@ -737,9 +745,17 @@ function TransactionModal({ initial, onClose, onSave }) {
 
 function BudgetModal({ initial, month, data, onClose, onSave }) {
   const [budgetMonth, setBudgetMonth] = useState(initial?.month || month || currentMonth())
-  const [amount, setAmount] = useState(initial ? (initial.amount / 100).toFixed(2) : '')
+  const [amount, setAmount] = useState(() => {
+    if (initial?.amount === null || initial?.amount === undefined || initial.amount === '') return ''
+    const initialAmount = Number(initial?.amount)
+    return Number.isFinite(initialAmount) ? (initialAmount / 100).toFixed(2) : ''
+  })
   const [categoryLimits, setCategoryLimits] = useState(() =>
-    Object.fromEntries(Object.entries(initial?.categoryLimits || {}).map(([category, limit]) => [category, (limit / 100).toFixed(2)])),
+    Object.fromEntries(
+      Object.entries(initial?.categoryLimits || {})
+        .filter(([, limit]) => limit !== null && limit !== '' && Number.isFinite(Number(limit)))
+        .map(([category, limit]) => [category, (Number(limit) / 100).toFixed(2)]),
+    ),
   )
   const [error, setError] = useState('')
 
