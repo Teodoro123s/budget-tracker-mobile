@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Plus, ArrowDownLeft, ArrowUpRight, Search, Pencil, Trash2,
+  Plus, ArrowDownLeft, ArrowUpRight, Search, Pencil, Trash2, Database,
   WalletCards, ReceiptText, Target, ChartNoAxesCombined, Moon, Sun,
   Download, Upload, Bell, ChevronLeft, ChevronRight, X, Check, PiggyBank, MoreVertical,
-  Landmark,
 } from 'lucide-react'
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
@@ -23,6 +22,43 @@ const expenseCategories = ['Food', 'Transportation', 'Education', 'Shopping', 'B
 const colors = ['#16a34a', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b']
 const today = () => new Date().toISOString().slice(0, 10)
 const currentMonth = () => new Date().toISOString().slice(0, 7)
+const cleanupRetentionOptions = [6, 12, 24, 36]
+
+function getCleanupCutoffMonth(retentionMonths) {
+  const [year, month] = currentMonth().split('-').map(Number)
+  return new Date(Date.UTC(year, month - retentionMonths, 1)).toISOString().slice(0, 7)
+}
+
+function formatMonthLabel(month) {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(year, monthNumber - 1, 1)))
+}
+
+function formatBytes(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = Math.max(0, Number(bytes) || 0)
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  return `${value.toFixed(unitIndex ? 1 : 0)} ${units[unitIndex]}`
+}
+
+function isValidCalendarDate(value) {
+  if (!validDate(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+function isOldTransaction(transaction, cutoffMonth) {
+  return isValidCalendarDate(transaction.date) && transaction.date.slice(0, 7) < cutoffMonth
+}
+
+function getOldTransactions(transactions, cutoffMonth) {
+  return transactions.filter((transaction) => isOldTransaction(transaction, cutoffMonth))
+}
 
 function Modal({ title, children, onClose }) {
   return (
@@ -50,6 +86,33 @@ function ConfirmDialog({ message, onCancel, onConfirm }) {
   )
 }
 
+function CleanupTransactionsModal({ transactions, retentionMonths, onCancel, onBackup, onClean }) {
+  const cutoffMonth = getCleanupCutoffMonth(retentionMonths)
+  const oldTransactions = getOldTransactions(transactions, cutoffMonth)
+  const invalidDateCount = transactions.filter((transaction) => !isValidCalendarDate(transaction.date)).length
+  const count = oldTransactions.length
+
+  return (
+    <Modal title="Review old transactions" onClose={onCancel}>
+      <div className="cleanup-copy">
+        <p>{count
+          ? `${count} transaction${count === 1 ? '' : 's'} dated before ${formatMonthLabel(cutoffMonth)} will be permanently deleted.`
+          : `No transactions are eligible for cleanup before ${formatMonthLabel(cutoffMonth)}.`}</p>
+        <p>Only transactions will be removed. Budgets, savings goals, and savings activity will stay untouched.</p>
+        {invalidDateCount > 0 && <p>{invalidDateCount} transaction{invalidDateCount === 1 ? '' : 's'} with missing or invalid dates will be kept.</p>}
+        <p>For safety, export a backup if you may want to keep these records.</p>
+      </div>
+      <button className="text-button cleanup-backup" type="button" onClick={onBackup}><Download size={16}/>Download JSON backup</button>
+      <div className="modal-actions">
+        <button type="button" className="button secondary" onClick={onCancel}>Cancel</button>
+        <button type="button" className="button danger" disabled={!count} onClick={() => onClean(cutoffMonth)}>
+          {count ? `Delete ${count} old transaction${count === 1 ? '' : 's'}` : 'Nothing to delete'}
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
 function App() {
   const [data, setData] = useState(() => getData())
   const [tab, setTab] = useState('dashboard')
@@ -67,6 +130,11 @@ function App() {
       window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
     ),
   )
+  const configuredRetention = Number(data.settings.cleanupRetentionMonths)
+  const retentionMonths = cleanupRetentionOptions.includes(configuredRetention) ? configuredRetention : 24
+  const cleanupCutoffMonth = getCleanupCutoffMonth(retentionMonths)
+  const oldTransactionCount = getOldTransactions(data.transactions, cleanupCutoffMonth).length
+  const storageBytes = useMemo(() => new Blob([JSON.stringify(data)]).size, [data])
 
   useEffect(() => {
     document.documentElement.dataset.theme = data.settings.theme
@@ -80,7 +148,7 @@ function App() {
     const handleInstalled = () => {
       setInstalled(true)
       setInstallPrompt(null)
-      setToast('FinTrack installed')
+      setToast('Budjet installed')
     }
     window.addEventListener('beforeinstallprompt', handleInstallPrompt)
     window.addEventListener('appinstalled', handleInstalled)
@@ -176,7 +244,7 @@ function App() {
       await installPrompt.prompt()
       const choice = await installPrompt.userChoice
       setInstallPrompt(null)
-      if (choice.outcome === 'accepted') setToast('FinTrack is being installed')
+      if (choice.outcome === 'accepted') setToast('Budjet is being installed')
       else setToast('You can install later from the browser menu')
     } catch (error) {
       console.error('Could not show the browser install prompt', error)
@@ -201,6 +269,22 @@ function App() {
       }
     }, `${confirm.label} deleted`)
     setConfirm(null)
+  }
+
+  const cleanOldTransactions = (cutoffMonth) => {
+    const count = getOldTransactions(data.transactions, cutoffMonth).length
+    if (!count) {
+      setModal(null)
+      return
+    }
+    const saved = persist(
+      (current) => ({
+        ...current,
+        transactions: current.transactions.filter((transaction) => !isOldTransaction(transaction, cutoffMonth)),
+      }),
+      `${count} old transaction${count === 1 ? '' : 's'} deleted`,
+    )
+    if (saved) setModal(null)
   }
 
   const shiftMonth = (offset) => {
@@ -248,7 +332,12 @@ function App() {
       try {
         const parsed = JSON.parse(reader.result)
         if (!validateBackup(parsed)) throw new Error('Invalid backup')
-        persist(() => ({ ...createEmptyData(), ...parsed, schemaVersion: 1 }), 'Backup restored')
+        persist(() => ({
+          ...createEmptyData(),
+          ...parsed,
+          settings: { ...createEmptyData().settings, ...(parsed.settings || {}) },
+          schemaVersion: 1,
+        }), 'Backup restored')
       } catch {
         setToast('Invalid or corrupted backup')
       }
@@ -481,6 +570,41 @@ function App() {
   const renderSettings = () => (
     <>
       <div className="page-heading"><div><span className="eyebrow">Preferences and data</span><h1>Settings</h1></div></div>
+      <section className="card settings-card storage-card">
+        <div className="card-heading"><h3>Storage and cleanup</h3></div>
+        <div className="storage-usage-row">
+          <span className="settings-icon"><Database size={20}/></span>
+          <div><strong>Saved app data</strong><span>Stored on this device</span></div>
+          <strong className="storage-size">{formatBytes(storageBytes)}</strong>
+        </div>
+        <p className="storage-description">Approximate size of your saved records. This does not include cached app files.</p>
+        <label className="retention-setting" htmlFor="cleanup-retention">
+          <span>Keep transaction history for</span>
+          <select
+            id="cleanup-retention"
+            value={retentionMonths}
+            onChange={(event) => {
+              const months = Number(event.target.value)
+              persist((current) => ({
+                ...current,
+                settings: { ...current.settings, cleanupRetentionMonths: months },
+              }))
+            }}
+          >
+            {cleanupRetentionOptions.map((months) => <option key={months} value={months}>{months} months</option>)}
+          </select>
+        </label>
+        <div className="storage-cleanup-info">
+          <span>{oldTransactionCount
+            ? `${oldTransactionCount} older transaction${oldTransactionCount === 1 ? '' : 's'} before ${formatMonthLabel(cleanupCutoffMonth)}.`
+            : `No transactions before ${formatMonthLabel(cleanupCutoffMonth)}.`}</span>
+          {oldTransactionCount > 0 && (
+            <button className="button secondary storage-cleanup-button" type="button" onClick={() => setModal('cleanup')}>
+              <Trash2 size={16}/>Review old transactions
+            </button>
+          )}
+        </div>
+      </section>
       <section className="card settings-card">
         <button className="settings-row" type="button" onClick={() => persist((current) => ({ ...current, settings: { ...current.settings, theme: current.settings.theme === 'dark' ? 'light' : 'dark' } }))}>
           <span className="settings-icon">{data.settings.theme === 'dark' ? <Sun/> : <Moon/>}</span>
@@ -490,7 +614,7 @@ function App() {
       </section>
       <section className="card settings-card">
         <button className="settings-row" type="button" onClick={() => exportCsv('all')}><span className="settings-icon"><Download/></span><div><strong>Export transactions</strong><span>Download CSV file</span></div><ChevronRight size={18}/></button>
-        <button className="settings-row" type="button" onClick={() => download(exportBackup(data), `budget-backup-${today()}.json`, 'application/json')}><span className="settings-icon"><Download/></span><div><strong>Backup data</strong><span>Export JSON backup</span></div><ChevronRight size={18}/></button>
+        <button className="settings-row" type="button" onClick={() => download(exportBackup(data), `budjet-backup-${today()}.json`, 'application/json')}><span className="settings-icon"><Download/></span><div><strong>Backup data</strong><span>Export JSON backup</span></div><ChevronRight size={18}/></button>
         <label className="settings-row"><span className="settings-icon"><Upload/></span><div><strong>Restore backup</strong><span>Import JSON file</span></div><input type="file" accept=".json,application/json" onChange={importBackup}/><ChevronRight size={18}/></label>
       </section>
       <section className="card notification-card">
@@ -507,7 +631,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <button className="brand" type="button" onClick={() => setTab('dashboard')}><span><Landmark size={20}/></span><strong>FinTrack</strong></button>
+        <button className="brand" type="button" onClick={() => setTab('dashboard')}><img className="brand-logo" src={`${import.meta.env.BASE_URL}icon.svg`} alt=""/><strong>Budjet</strong></button>
         <div className="header-actions">
           {!installed && (
             <button className="install-app-button" type="button" onClick={installApp}>
@@ -583,15 +707,24 @@ function App() {
         }}/>
       )}
       {modal?.kind === 'install-help' && (
-        <Modal title="Install FinTrack" onClose={() => setModal(null)}>
+        <Modal title="Install Budjet" onClose={() => setModal(null)}>
           <div className="install-help">
-            <p>Add FinTrack to your device’s home screen to open it like an app.</p>
+            <p>Add Budjet to your device’s home screen to open it like an app.</p>
             <div><strong>Android (Chrome)</strong><span>Open the browser menu ⋮ and choose <b>Install app</b> or <b>Add to Home screen</b>.</span></div>
             <div><strong>iPhone or iPad (Safari)</strong><span>Tap <b>Share</b>, then choose <b>Add to Home Screen</b>.</span></div>
             <p className="install-note">Install from the secure HTTPS app address. Local development links are for testing and will not work offline after you disconnect from the development server. Open the installed app once while online so its app shell can be cached.</p>
             <button type="button" className="button primary full" onClick={() => setModal(null)}>Got it</button>
           </div>
         </Modal>
+      )}
+      {modal === 'cleanup' && (
+        <CleanupTransactionsModal
+          transactions={data.transactions}
+          retentionMonths={retentionMonths}
+          onCancel={() => setModal(null)}
+          onBackup={() => download(exportBackup(data), `budjet-backup-${today()}.json`, 'application/json')}
+          onClean={cleanOldTransactions}
+        />
       )}
       {confirm && <ConfirmDialog message={`Delete this ${confirm.label.toLowerCase()}? This cannot be undone.`} onCancel={() => setConfirm(null)} onConfirm={deleteRecord}/>}
       {toast && <div className="toast"><Check size={17}/>{toast}</div>}

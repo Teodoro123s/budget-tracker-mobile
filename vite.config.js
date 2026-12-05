@@ -23,9 +23,9 @@ export default defineConfig({
         'apple-touch-icon.png',
       ],
       manifest: {
-        name: 'Personal Budget Tracker',
-        short_name: 'Budget Tracker',
-        description: 'Offline personal finance and savings tracker',
+        name: 'Budjet',
+        short_name: 'Budjet',
+        description: 'Offline personal budget and savings tracker',
         theme_color: '#16a34a',
         background_color: '#f6f8f7',
         display: 'standalone',

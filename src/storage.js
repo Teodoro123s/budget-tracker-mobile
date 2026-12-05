@@ -7,7 +7,7 @@ export const createEmptyData = () => ({
   savingsGoals: [],
   savingsContributions: [],
   notifications: [],
-  settings: { theme: 'light', browserNotifications: false },
+  settings: { theme: 'light', browserNotifications: false, cleanupRetentionMonths: 24 },
 })
 
 export const createId = (prefix = 'record') =>
