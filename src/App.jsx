@@ -60,6 +60,17 @@ function getOldTransactions(transactions, cutoffMonth) {
   return transactions.filter((transaction) => isOldTransaction(transaction, cutoffMonth))
 }
 
+function getBudgetProgressClass(percent) {
+  if (percent >= 80) return 'danger'
+  if (percent >= 50) return 'warning'
+  return ''
+}
+
+function getProgressWidth(percent) {
+  const clampedPercent = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0
+  return `${clampedPercent}%`
+}
+
 function Modal({ title, children, onClose }) {
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -392,7 +403,7 @@ function App() {
         </div>
         {budget && (
           <>
-            <div className="progress"><div style={{ width: `${Math.min(100, budgetUtilization)}%` }} className={budgetUtilization > 100 ? 'over' : ''}/></div>
+            <div className="progress"><div style={{ width: getProgressWidth(budgetUtilization) }} className={getBudgetProgressClass(budgetUtilization)}/></div>
             <div className="progress-meta">
               <span>{pesos(monthlyExpenses)} spent</span>
               <strong className={budgetRemaining < 0 ? 'negative' : ''}>{pesos(budgetRemaining)} left</strong>
@@ -481,7 +492,7 @@ function App() {
             />
           </div>
           <h2>{pesos(budget.amount)}</h2>
-          <div className="progress large"><div style={{ width: `${Math.min(100, budgetUtilization)}%` }} className={budgetUtilization > 100 ? 'over' : ''}/></div>
+          <div className="progress large"><div style={{ width: getProgressWidth(budgetUtilization) }} className={getBudgetProgressClass(budgetUtilization)}/></div>
           <div className="budget-stats">
             <div><span>Spent</span><strong>{pesos(monthlyExpenses)}</strong></div>
             <div><span>Remaining</span><strong className={budgetRemaining < 0 ? 'negative' : 'positive'}>{pesos(budgetRemaining)}</strong></div>
@@ -491,7 +502,8 @@ function App() {
             <div className="category-limits">
               {Object.entries(budget.categoryLimits).map(([category, limit]) => {
                 const spent = data.transactions.filter((tx) => tx.type === 'expense' && tx.category === category && monthKey(tx.date) === selectedMonth).reduce((sum, tx) => sum + tx.amount, 0)
-                return <div className="limit-row" key={category}><div><strong>{category}</strong><span>{pesos(spent)} / {pesos(limit)}</span></div><div className="progress"><div style={{ width: `${Math.min(100, limit ? spent / limit * 100 : 0)}%` }}/></div></div>
+                const utilization = limit ? spent / limit * 100 : 0
+                return <div className="limit-row" key={category}><div><strong>{category}</strong><span>{pesos(spent)} / {pesos(limit)}</span></div><div className="progress"><div style={{ width: getProgressWidth(utilization) }} className={getBudgetProgressClass(utilization)}/></div></div>
               })}
             </div>
           )}
@@ -523,7 +535,7 @@ function App() {
                 />
               </div>
               <h2>{pesos(saved)} <small>of {pesos(goal.targetAmount)}</small></h2>
-              <div className="progress large"><div style={{ width: `${Math.min(100, progress)}%` }}/></div>
+              <div className="progress large"><div style={{ width: getProgressWidth(progress) }}/></div>
               <div className="goal-actions">
                 <button className="button secondary" type="button" onClick={() => setModal({ kind: 'savings', goal })}><ArrowDownLeft size={16}/> Withdraw</button>
                 <button className="button primary" type="button" onClick={() => setModal({ kind: 'savings', goal })}><Plus size={16}/> Contribute</button>
@@ -828,7 +840,7 @@ function SavingsGoalsCompact({ goals, contributions }) {
       {goals.slice(0, 3).map((goal) => {
         const saved = goalBalances[goal.id] || 0
         const progress = goal.targetAmount ? saved / goal.targetAmount * 100 : 0
-        return <div className="compact-goal" key={goal.id}><div><strong>{goal.name}</strong><span>{pesos(saved)} of {pesos(goal.targetAmount)}</span></div><div className="progress"><div style={{ width: `${Math.min(100, progress)}%` }}/></div></div>
+        return <div className="compact-goal" key={goal.id}><div><strong>{goal.name}</strong><span>{pesos(saved)} of {pesos(goal.targetAmount)}</span></div><div className="progress"><div style={{ width: getProgressWidth(progress) }}/></div></div>
       })}
     </div>
   )
