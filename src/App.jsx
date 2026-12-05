@@ -497,10 +497,12 @@ function App() {
       <header className="app-header">
         <button className="brand" type="button" onClick={() => setTab('dashboard')}><span><Landmark size={20}/></span><strong>FinTrack</strong></button>
         <div className="header-actions">
-          <button className={`install-app-button ${installed ? 'installed' : ''}`} type="button" onClick={installApp}>
-            {installed ? <Check size={17}/> : <Download size={17}/>}
-            <span>{installed ? 'Installed' : 'Install app'}</span>
-          </button>
+          {!installed && (
+            <button className="install-app-button" type="button" onClick={installApp}>
+              <Download size={17}/>
+              <span>Install app</span>
+            </button>
+          )}
           <button className="notification-button" type="button" onClick={() => setTab('settings')} aria-label="Notifications"><Bell size={20}/>{unreadCount > 0 && <span>{unreadCount}</span>}</button>
         </div>
       </header>
