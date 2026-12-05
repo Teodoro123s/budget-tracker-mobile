@@ -14,7 +14,9 @@ body { background: var(--bg); color: var(--ink); }
 .month-row { display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 14px;color:var(--muted); }
 .month-row strong { min-width:150px;text-align:center;color:var(--ink);font-size:14px; }
 .month-row.standalone { justify-content:flex-start;margin:12px 0 16px; }
-.balance-card { min-height:150px;border-radius:22px;padding:24px 22px;background:linear-gradient(135deg,#138a46,#20a95c);color:white;display:flex;align-items:flex-end;justify-content:space-between;box-shadow:0 14px 32px rgba(22,163,74,.16); }
+.balance-card { min-height:150px;border-radius:22px;padding:24px 22px;background:linear-gradient(135deg,#138a46,#20a95c);color:white;display:flex;align-items:flex-end;justify-content:space-between;box-shadow:0 14px 32px rgba(22,163,74,.16);transition:background .25s ease,box-shadow .25s ease; }
+.balance-card.negative-balance { background:linear-gradient(135deg,#991b1b,#dc2626);box-shadow:0 14px 32px rgba(220,38,38,.18); }
+.balance-card.negative-balance .circle-button { color:var(--red); }
 .balance-card span { font-size:13px;opacity:.82; }
 .balance-card h1 { margin:8px 0 0;font-size:34px;line-height:1;letter-spacing:-1.5px; }
 .circle-button { width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:var(--green);display:grid;place-items:center;box-shadow:0 8px 18px rgba(0,0,0,.12); }

@@ -364,7 +364,7 @@ function App() {
         <button className="icon-button" type="button" onClick={() => shiftMonth(1)} aria-label="Next month"><ChevronRight size={18}/></button>
       </div>
 
-      <section className="balance-card">
+      <section className={`balance-card${balance < 0 ? ' negative-balance' : ''}`}>
         <div>
           <span>Available balance</span>
           <h1>{pesos(balance)}</h1>
