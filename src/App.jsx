@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, ArrowDownLeft, ArrowUpRight, Search, Pencil, Trash2,
   WalletCards, ReceiptText, Target, ChartNoAxesCombined, Moon, Sun,
-  Download, Upload, Bell, ChevronLeft, ChevronRight, X, Check, PiggyBank,
+  Download, Upload, Bell, ChevronLeft, ChevronRight, X, Check, PiggyBank, MoreVertical,
   Landmark,
 } from 'lucide-react'
 import {
@@ -377,10 +377,11 @@ function App() {
         <section className="card">
           <div className="card-heading">
             <div><span className="eyebrow">{selectedMonth}</span><h3>Total budget</h3></div>
-            <div className="heading-actions">
-              <button className="icon-button" type="button" onClick={() => openBudget(budget)} aria-label="Edit budget"><Pencil size={18}/></button>
-              <button className="icon-button" type="button" onClick={() => setConfirm({ collection: 'budgets', id: budget.id, label: 'Budget' })} aria-label="Delete budget"><Trash2 size={18}/></button>
-            </div>
+            <RecordActions
+              label="Budget"
+              onEdit={() => openBudget(budget)}
+              onDelete={() => setConfirm({ collection: 'budgets', id: budget.id, label: 'Budget' })}
+            />
           </div>
           <h2>{pesos(budget.amount)}</h2>
           <div className="progress large"><div style={{ width: `${Math.min(100, budgetUtilization)}%` }} className={budgetUtilization > 100 ? 'over' : ''}/></div>
@@ -418,8 +419,11 @@ function App() {
               <div className="goal-top">
                 <div className="goal-icon"><Target size={20}/></div>
                 <div><h3>{goal.name}</h3><span>{goal.targetDate ? `Target ${goal.targetDate}` : 'No target date'}</span></div>
-                <button className="icon-button" type="button" onClick={() => openGoal(goal)}><Pencil size={17}/></button>
-                <button className="icon-button" type="button" onClick={() => setConfirm({ collection: 'savingsGoals', id: goal.id, label: 'Savings goal' })} aria-label="Delete goal"><Trash2 size={17}/></button>
+                <RecordActions
+                  label="Savings goal"
+                  onEdit={() => openGoal(goal)}
+                  onDelete={() => setConfirm({ collection: 'savingsGoals', id: goal.id, label: 'Savings goal' })}
+                />
               </div>
               <h2>{pesos(saved)} <small>of {pesos(goal.targetAmount)}</small></h2>
               <div className="progress large"><div style={{ width: `${Math.min(100, progress)}%` }}/></div>
@@ -591,13 +595,65 @@ function TransactionList({ transactions, onEdit, onDelete, compact = false }) {
   return (
     <div className="transaction-list">
       {transactions.map((tx) => (
-        <div className="transaction-row" key={tx.id}>
+        <div className={`transaction-row${compact ? ' compact' : ''}`} key={tx.id}>
           <div className={`transaction-icon ${tx.type}`}><ArrowDownLeft size={18} style={{ transform: tx.type === 'expense' ? 'rotate(180deg)' : undefined }}/></div>
           <div className="transaction-info"><strong>{tx.description || tx.category}</strong><span>{tx.category} · {tx.date}</span></div>
           <div className="transaction-amount"><strong className={tx.type === 'income' ? 'positive' : 'negative'}>{tx.type === 'income' ? '+' : '-'}{pesos(tx.amount)}</strong><span>{tx.paymentMethod}</span></div>
-          {!compact && <div className="row-actions"><button className="icon-button" type="button" onClick={() => onEdit(tx)} aria-label="Edit"><Pencil size={16}/></button><button className="icon-button" type="button" onClick={() => onDelete(tx)} aria-label="Delete"><Trash2 size={16}/></button></div>}
+          {!compact && <RecordActions label="Transaction" onEdit={() => onEdit(tx)} onDelete={() => onDelete(tx)}/>}
         </div>
       ))}
+    </div>
+  )
+}
+
+function RecordActions({ label, onEdit, onDelete }) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+
+    const handlePointerDown = (event) => {
+      if (!containerRef.current?.contains(event.target)) setOpen(false)
+    }
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        containerRef.current?.querySelector('button')?.focus()
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  const runAction = (action) => {
+    setOpen(false)
+    action()
+  }
+
+  return (
+    <div className="record-actions" ref={containerRef}>
+      <button
+        className="icon-button record-actions-trigger"
+        type="button"
+        aria-label={`${label} actions`}
+        aria-expanded={open}
+        title={`${label} actions`}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <MoreVertical size={19}/>
+      </button>
+      {open && (
+        <div className="record-actions-menu">
+          <button type="button" onClick={() => runAction(onEdit)}><Pencil size={16}/>Edit</button>
+          <button className="delete-action" type="button" onClick={() => runAction(onDelete)}><Trash2 size={16}/>Delete</button>
+        </div>
+      )}
     </div>
   )
 }
